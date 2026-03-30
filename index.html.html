@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>Gerador de Calendário — ModuKOT</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700;900&family=Crimson+Text:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet"/>
+  <style>
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    :root{
+      --gold:#d4a940;--gold-l:#f0c865;--gold-d:#8a6520;
+      --bg:#070c18;--card:rgba(6,14,30,.88);--card2:rgba(8,18,38,.92);
+      --brd:rgba(50,80,140,.45);--brd-g:rgba(212,169,64,.5);
+      --txt:#d8e8f8;--dim:#6a8aaa;--moon:#7fb0e0;
+      --so-bg:rgba(20,60,120,.55);--so-c:#5090d8;
+      --st-bg:rgba(20,80,50,.55);--st-c:#40a870;
+      --fin-bg:rgba(120,40,20,.45);--fin-c:#c96040;
+      --ee-bg:rgba(60,20,60,.55);--ee-c:#d48ae8;
+      --gb-bg:rgba(80,50,10,.55);--gb-c:#d4a940;
+    }
+
+    body{background:var(--bg);color:var(--txt);font-family:'Crimson Text',Georgia,serif;min-height:100vh;}
+
+    /* ── UPLOAD ── */
+    #upload{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:2rem;background:radial-gradient(ellipse at 50% 30%,rgba(212,169,64,.07) 0%,transparent 60%);}
+    .up-icon{font-size:3.5rem;margin-bottom:.4rem;filter:drop-shadow(0 0 16px rgba(212,169,64,.5));}
+    .up-title{font-family:'Cinzel',serif;font-size:clamp(1.4rem,4vw,2.2rem);color:var(--gold-l);letter-spacing:.12em;text-shadow:0 0 30px rgba(212,169,64,.4);margin-bottom:.3rem;}
+    .up-sub{font-style:italic;color:var(--dim);font-size:.9rem;margin-bottom:2.5rem;}
+    .drop{border:2px dashed var(--brd-g);border-radius:12px;padding:2.8rem 3.5rem;text-align:center;cursor:pointer;background:var(--card);backdrop-filter:blur(8px);transition:all .2s;max-width:420px;width:100%;}
+    .drop:hover,.drop.over{border-color:var(--gold);background:rgba(212,169,64,.07);transform:scale(1.01);}
+    .drop-icon{font-size:2.6rem;display:block;margin-bottom:.7rem;}
+    .drop-lbl{font-family:'Cinzel',serif;font-size:.9rem;color:var(--gold);letter-spacing:.15em;margin-bottom:.3rem;}
+    .drop-hint{font-size:.8rem;color:var(--dim);font-style:italic;}
+    #file-in{display:none;}
+    #status{margin-top:1rem;font-style:italic;font-size:.85rem;color:var(--moon);min-height:1.2rem;text-align:center;}
+    #status.err{color:#e87a7a;}
+    .info-box{margin-top:2rem;max-width:460px;width:100%;background:var(--card2);border:1px solid var(--brd);border-radius:8px;padding:1.2rem 1.6rem;}
+    .info-title{font-family:'Cinzel',serif;font-size:.72rem;color:var(--gold);letter-spacing:.22em;text-transform:uppercase;margin-bottom:.8rem;}
+    .info-step{display:flex;gap:.65rem;margin-bottom:.5rem;font-size:.87rem;color:var(--dim);align-items:flex-start;}
+    .step-n{font-family:'Cinzel',serif;font-size:.7rem;color:#fff;background:var(--gold-d);border-radius:50%;width:20px;height:20px;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px;}
+
+    /* ── CALENDÁRIO ── */
+    #cal-screen{display:none;padding:2rem 1rem 5rem;}
+    #cal-screen::before{content:'';position:fixed;inset:0;background:linear-gradient(180deg,rgba(4,8,20,.72) 0%,rgba(4,8,20,.82) 100%);pointer-events:none;z-index:0;}
+    .top-bar{position:relative;z-index:10;display:flex;align-items:center;justify-content:space-between;max-width:980px;margin:0 auto 1.5rem;flex-wrap:wrap;gap:.5rem;}
+    .top-label{font-family:'Cinzel',serif;font-size:.8rem;color:var(--gold-d);letter-spacing:.15em;}
+    .top-btns{display:flex;gap:.5rem;}
+    .btn{font-family:'Cinzel',serif;font-size:.72rem;letter-spacing:.1em;padding:.4rem .9rem;border-radius:4px;cursor:pointer;border:none;transition:all .15s;}
+    .btn-p{background:var(--gold-d);color:#fff;}.btn-p:hover{background:var(--gold);}
+    .btn-s{background:transparent;border:1px solid var(--brd-g);color:var(--gold-d);}.btn-s:hover{background:rgba(212,169,64,.1);color:var(--gold);}
+    header{text-align:center;margin-bottom:2.5rem;position:relative;z-index:1;}
+    header::before,header::after{content:'';display:block;height:1px;background:linear-gradient(90deg,transparent,var(--gold),transparent);margin:.5rem auto;width:60%;}
+    .h-sub{font-style:italic;color:var(--moon);font-size:1rem;letter-spacing:.25em;text-transform:uppercase;margin-bottom:.4rem;opacity:.85;}
+    .h-title{font-family:'Cinzel',serif;font-weight:900;font-size:clamp(2rem,6vw,3.5rem);color:var(--gold-l);text-shadow:0 0 40px rgba(212,169,64,.6),0 2px 0 #000;letter-spacing:.12em;}
+    .h-guild{font-family:'Cinzel',serif;font-size:clamp(.85rem,2vw,1.1rem);color:var(--gold-d);letter-spacing:.3em;text-transform:uppercase;margin-top:.3rem;}
+    .h-month{font-family:'Cinzel',serif;font-size:clamp(.9rem,2vw,1.2rem);color:var(--moon);letter-spacing:.2em;margin-top:.6rem;opacity:.8;}
+    .crown{font-size:2rem;display:block;margin-bottom:.2rem;filter:drop-shadow(0 0 8px rgba(212,169,64,.8));}
+    .wk-header{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;max-width:980px;margin:0 auto 4px;text-align:center;position:relative;z-index:1;}
+    .wk-header span{font-family:'Cinzel',serif;font-size:.7rem;color:var(--gold-d);letter-spacing:.15em;padding:6px 0;border-bottom:1px solid var(--brd);text-transform:uppercase;}
+    .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;max-width:980px;margin:0 auto;position:relative;z-index:1;}
+    .day{background:var(--card);border:1px solid var(--brd);border-radius:4px;min-height:90px;padding:6px 7px 7px;backdrop-filter:blur(6px);transition:border-color .2s;}
+    .day:hover{border-color:var(--gold-d);}
+    .day.empty{background:transparent;border-color:transparent;backdrop-filter:none;}
+    .day-num{font-family:'Cinzel',serif;font-size:.75rem;color:var(--dim);margin-bottom:5px;display:inline-block;width:22px;height:22px;line-height:22px;text-align:center;border-radius:50%;}
+    .day.has-ev .day-num{background:var(--gold-d);color:#fff;font-weight:700;}
+    .day.wk .day-num{color:var(--moon);}
+    .event{display:block;font-size:.7rem;line-height:1.25;border-radius:3px;padding:3px 5px;margin-bottom:3px;border-left:2px solid transparent;position:relative;cursor:default;}
+    .event:hover{filter:brightness(1.12);}
+    .ev-name{font-weight:600;display:block;color:var(--txt);}
+    .ev-reward{font-size:.63rem;color:var(--gold-d);display:block;margin-top:1px;}
+    .ev-SO {border-left-color:var(--so-c);background:var(--so-bg);}
+    .ev-ST {border-left-color:var(--st-c);background:var(--st-bg);}
+    .ev-GB {border-left-color:var(--gb-c);background:var(--gb-bg);}
+    .ev-EE {border-left-color:var(--ee-c);background:var(--ee-bg);}
+    .ev-FIN{border-left-color:var(--fin-c);background:var(--fin-bg);}
+    /* Tooltip */
+    .ev-tooltip{display:none;position:absolute;left:0;top:100%;z-index:50;background:rgba(4,10,28,.97);border:1px solid var(--brd-g);border-radius:5px;padding:.6rem .8rem;min-width:200px;max-width:280px;font-size:.78rem;line-height:1.5;color:var(--txt);box-shadow:0 4px 20px rgba(0,0,0,.6);pointer-events:none;white-space:normal;}
+    .ev-tooltip strong{color:var(--gold-l);}
+    .event:hover .ev-tooltip{display:block;}
+    /* Legenda */
+    .legend-wrap{max-width:980px;margin:1.2rem auto 0;border:1px solid var(--brd);background:var(--card2);border-radius:6px;padding:1.4rem 1.8rem;position:relative;z-index:1;backdrop-filter:blur(8px);}
+    .legend-title{font-family:'Cinzel',serif;font-size:.85rem;color:var(--gold);letter-spacing:.25em;text-transform:uppercase;margin-bottom:1rem;padding-bottom:.5rem;border-bottom:1px solid var(--brd);}
+    .legend-grid{display:flex;flex-wrap:wrap;gap:.55rem 2rem;}
+    .legend-item{display:flex;align-items:center;gap:.45rem;font-size:.9rem;color:var(--txt);}
+    .lc{font-family:'Cinzel',serif;font-size:.75rem;font-weight:700;padding:2px 7px;border-radius:3px;white-space:nowrap;}
+    .lc-SO {background:var(--so-bg);color:var(--moon);border:1px solid #3a72a8;}
+    .lc-ST {background:var(--st-bg);color:#7ae8a8;border:1px solid #3a8a5a;}
+    .lc-GB {background:var(--gb-bg);color:var(--gold-l);border:1px solid var(--gold-d);}
+    .lc-EE {background:var(--ee-bg);color:#d48ae8;border:1px solid #8a3aa8;}
+    .lc-FIN{background:var(--fin-bg);color:#e87a7a;border:1px solid #a83a3a;}
+    .footer-note{text-align:center;margin-top:1.2rem;font-style:italic;font-size:.8rem;color:var(--dim);}
+    @media(max-width:640px){.day{min-height:70px;padding:4px;}.event{font-size:.6rem;}.day-num{font-size:.65rem;width:18px;height:18px;line-height:18px;}}
+  </style>
+</head>
+<body>
+
+<!-- ══ UPLOAD ══ -->
+<div id="upload">
+  <span class="up-icon">⚔️</span>
+  <h1 class="up-title">Gerador de Calendário</h1>
+  <p class="up-sub">ModuKOT — arraste seu Calendário.xlsx para gerar</p>
+
+  <div class="drop" id="drop">
+    <span class="drop-icon">📊</span>
+    <p class="drop-lbl">Arraste o Calendário.xlsx aqui</p>
+    <p class="drop-hint">ou clique para selecionar o arquivo</p>
+    <input type="file" id="file-in" accept=".xlsx,.xls"/>
+  </div>
+  <p id="status"></p>
+
+  <div class="info-box">
+    <p class="info-title">Como usar</p>
+    <div class="info-step"><span class="step-n">1</span><span>Edite o <strong style="color:var(--gold)">Calendário.xlsx</strong> com seus eventos (Data Inicial, Atividade, Data Final, Recompensa, Observação)</span></div>
+    <div class="info-step"><span class="step-n">2</span><span>Salve o Excel normalmente</span></div>
+    <div class="info-step"><span class="step-n">3</span><span>Arraste aqui — o calendário é gerado na hora</span></div>
+    <div class="info-step"><span class="step-n">4</span><span>Clique <strong style="color:var(--gold)">⬇ Baixar HTML</strong> e envie para a galera</span></div>
+    <div class="info-step" style="margin-top:.6rem">
+      <span class="step-n" style="background:#2a5030">💡</span>
+      <span style="color:var(--moon)">Passe o mouse sobre qualquer evento para ver recompensa, observação e data final</span>
+    </div>
+  </div>
+</div>
+
+<!-- ══ CALENDÁRIO ══ -->
+<div id="cal-screen">
+  <div class="top-bar">
+    <span class="top-label" id="top-info">✅ Calendário gerado</span>
+    <div class="top-btns">
+      <button class="btn btn-s" onclick="voltarUpload()">← Carregar outro Excel</button>
+      <button class="btn btn-p" onclick="baixarHTML()">⬇ Baixar HTML</button>
+    </div>
+  </div>
+  <header>
+    <span class="crown">⚔️</span>
+    <p class="h-sub">Calendário de Eventos</p>
+    <h1 class="h-title">ModuKOT</h1>
+    <p class="h-guild">Comunidade Maximum</p>
+    <p class="h-month" id="cal-month"></p>
+  </header>
+  <div class="wk-header">
+    <span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span><span>Sáb</span><span>Dom</span>
+  </div>
+  <div class="cal-grid" id="cal-grid"></div>
+  <div class="legend-wrap">
+    <p class="legend-title">⚜ Legenda</p>
+    <div class="legend-grid" id="legend-grid"></div>
+    <p class="footer-note">Calendário de uso exclusivo da comunidade Maximum · Servidor ModuKOT</p>
+  </div>
+</div>
+
+<script>
+/* ── Drag & Drop / Upload ── */
+const drop   = document.getElementById('drop');
+const fileIn = document.getElementById('file-in');
+const stEl   = document.getElementById('status');
+
+drop.addEventListener('click', () => fileIn.click());
+fileIn.addEventListener('change', e => { if(e.target.files[0]) lerExcel(e.target.files[0]); });
+drop.addEventListener('dragover',  e => { e.preventDefault(); drop.classList.add('over'); });
+drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+drop.addEventListener('drop', e => {
+  e.preventDefault(); drop.classList.remove('over');
+  if(e.dataTransfer.files[0]) lerExcel(e.dataTransfer.files[0]);
+});
+function st(msg, err=false){ stEl.textContent=msg; stEl.className=err?'err':''; }
+
+/* ── Ler Excel ── */
+// Estrutura do seu Calendário.xlsx (aba ModukOT):
+// Col A: Data Inicial | B: Atividade | C: Data Final | D: Recompensa | E: Observação
+// Col G: Codigo Servidor (SO/ST) ou Cod Legenda (GB/EE)
+// Col H: Nome do servidor / nome da legenda
+function lerExcel(file) {
+  if(!file.name.match(/\.xlsx?$/i)){ st('⚠️ Use um arquivo .xlsx', true); return; }
+  st('⏳ Lendo arquivo...');
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const wb   = XLSX.read(e.target.result, {type:'array', cellDates:true});
+      const ws   = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(ws, {header:1, defval:null});
+
+      const eventos    = [];
+      const legendaMap = {}; // { GB: 'Gincana do Blava', EE: 'Evento Exclusivo', SO: 'Servidor Oficial', ST: 'Servidor Temporada' }
+
+      for(let i=1; i<rows.length; i++){
+        const r = rows[i];
+        if(!r) continue;
+
+        // Colunas G e H — legenda
+        const codG = r[6] != null ? String(r[6]).trim() : '';
+        const nomH = r[7] != null ? String(r[7]).trim() : '';
+        if(codG && nomH && !['Codigo Servidor','Cod Legenda','Servidor'].includes(codG)){
+          legendaMap[codG] = nomH;
+        }
+
+        // Colunas A..E — evento
+        const dataIni = r[0];
+        const ativ    = r[1] != null ? String(r[1]).trim() : null;
+        const dataFim = r[2];
+        const reward  = r[3] != null ? String(r[3]).trim() : null;
+        const obs     = r[4] != null ? String(r[4]).trim() : null;
+
+        if(!dataIni || !ativ) continue;
+
+        const dIni = toDate(dataIni);
+        const dFim = toDate(dataFim);
+        if(!dIni) continue;
+
+        const tipo = detectarTipo(ativ, codG);
+        eventos.push({ dIni, dFim, ativ, reward, obs, tipo });
+      }
+
+      if(!eventos.length){ st('⚠️ Nenhum evento encontrado.', true); return; }
+
+      // Mês/ano = mês do primeiro evento
+      const primeiroData = [...eventos].sort((a,b)=>a.dIni-b.dIni)[0].dIni;
+      const mes = primeiroData.getMonth();
+      const ano = primeiroData.getFullYear();
+
+      st(`✅ ${eventos.length} evento(s) carregado(s).`);
+      gerarCalendario(eventos, legendaMap, mes, ano);
+    } catch(err){ st('❌ Erro: '+err.message, true); console.error(err); }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function toDate(v){
+  if(!v) return null;
+  if(v instanceof Date) return v;
+  if(typeof v === 'number'){ return new Date(Math.round((v-25569)*86400*1000)); }
+  const d = new Date(v);
+  return isNaN(d) ? null : d;
+}
+
+function detectarTipo(ativ, codG){
+  const a = ativ.toUpperCase();
+  // Finalização detectada pelo texto
+  if(a.includes('FINAL') || a.includes('ENCERR')) return 'FIN';
+  // Prioridade ao código da coluna G
+  if(codG === 'GB' || a.includes('GB')) return 'GB';
+  if(codG === 'EE' || a.includes('EE')) return 'EE';
+  if(codG === 'ST' || a.endsWith(' ST') || a.includes(' ST ')) return 'ST';
+  if(codG === 'SO' || a.endsWith(' SO') || a.includes(' SO ')) return 'SO';
+  return 'SO';
+}
+
+/* ── Montar grade ── */
+const MESES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+function diasMes(a,m){ return new Date(a,m+1,0).getDate(); }
+function offsetMes(a,m){ return (new Date(a,m,1).getDay()+6)%7; } // Seg=0
+
+let _evs, _leg, _mes, _ano;
+
+function gerarCalendario(evs, leg, mes, ano){
+  _evs=evs; _leg=leg; _mes=mes; _ano=ano;
+  document.getElementById('cal-month').textContent = `${MESES[mes]} · ${ano}`;
+  document.getElementById('top-info').textContent  = `✅ ${MESES[mes]} ${ano} — ${evs.length} evento(s)`;
+
+  const total  = diasMes(ano, mes);
+  const offset = offsetMes(ano, mes);
+
+  // Agrupar pelo dia de início dentro deste mês
+  const porDia = {};
+  evs.forEach(ev => {
+    if(ev.dIni.getMonth()===mes && ev.dIni.getFullYear()===ano){
+      const d = ev.dIni.getDate();
+      (porDia[d] = porDia[d]||[]).push(ev);
+    }
+  });
+
+  const grid = document.getElementById('cal-grid');
+  grid.innerHTML = '';
+
+  for(let i=0;i<offset;i++) grid.appendChild(emptyCell());
+
+  for(let dia=1;dia<=total;dia++){
+    const pos  = (offset+dia-1)%7;
+    const isWk = pos>=5;
+    const list = porDia[dia]||[];
+    const div  = document.createElement('div');
+    div.className = 'day'+(isWk?' wk':'')+(list.length?' has-ev':'');
+
+    const num = document.createElement('span');
+    num.className = 'day-num';
+    num.textContent = dia;
+    div.appendChild(num);
+
+    list.forEach(ev => div.appendChild(criarEvento(ev)));
+    grid.appendChild(div);
+  }
+
+  const resto = (offset+total)%7;
+  if(resto) for(let i=0;i<7-resto;i++) grid.appendChild(emptyCell());
+
+  // Legenda
+  const base = {SO:'Servidor Oficial',ST:'Servidor Temporada',GB:'Gincana do Blava',EE:'Evento Exclusivo',FIN:'Finalização'};
+  const merged = {...base, ...leg};
+  const lgrid = document.getElementById('legend-grid');
+  lgrid.innerHTML = '';
+  Object.entries(merged).forEach(([cod,nome])=>{
+    lgrid.innerHTML += `<div class="legend-item"><span class="lc lc-${cod}">${cod}</span> ${nome}</div>`;
+  });
+
+  document.getElementById('upload').style.display = 'none';
+  document.getElementById('cal-screen').style.display = 'block';
+}
+
+function emptyCell(){ const d=document.createElement('div'); d.className='day empty'; return d; }
+
+function fmtData(d){
+  if(!d) return '—';
+  return `${d.getDate().toString().padStart(2,'0')}/${(d.getMonth()+1).toString().padStart(2,'0')}/${d.getFullYear()}`;
+}
+
+function criarEvento(ev){
+  const span = document.createElement('span');
+  span.className = `event ev-${ev.tipo}`;
+  span.innerHTML = `
+    <span class="ev-name">${ev.ativ}</span>
+    ${ev.reward ? `<span class="ev-reward">🏆 ${ev.reward}</span>` : ''}
+    <div class="ev-tooltip">
+      <strong>${ev.ativ}</strong><br>
+      ${ev.reward  ? `🏆 <em>${ev.reward}</em><br>` : ''}
+      ${ev.obs     ? `📋 ${ev.obs}<br>`             : ''}
+      📅 Término: ${fmtData(ev.dFim)}
+    </div>`;
+  return span;
+}
+
+function voltarUpload(){
+  document.getElementById('cal-screen').style.display='none';
+  document.getElementById('upload').style.display='flex';
+}
+
+/* ── Exportar HTML ── */
+function baixarHTML(){
+  const total  = diasMes(_ano, _mes);
+  const offset = offsetMes(_ano, _mes);
+  const porDia = {};
+  _evs.forEach(ev=>{
+    if(ev.dIni.getMonth()===_mes && ev.dIni.getFullYear()===_ano){
+      const d=ev.dIni.getDate(); (porDia[d]=porDia[d]||[]).push(ev);
+    }
+  });
+
+  let diasHTML='';
+  for(let i=0;i<offset;i++) diasHTML+='<div class="day empty"></div>\n';
+  for(let dia=1;dia<=total;dia++){
+    const pos=(offset+dia-1)%7, isWk=pos>=5, list=porDia[dia]||[];
+    let inner=`<span class="day-num">${dia}</span>\n`;
+    list.forEach(ev=>{
+      inner+=`<span class="event ev-${ev.tipo}">
+  <span class="ev-name">${ev.ativ}</span>
+  ${ev.reward?`<span class="ev-reward">🏆 ${ev.reward}</span>`:''}
+  <div class="ev-tooltip"><strong>${ev.ativ}</strong><br>${ev.reward?`🏆 <em>${ev.reward}</em><br>`:''}${ev.obs?`📋 ${ev.obs}<br>`:''}📅 Término: ${fmtData(ev.dFim)}</div>
+</span>\n`;
+    });
+    diasHTML+=`<div class="day${isWk?' wk':''}${list.length?' has-ev':''}">${inner}</div>\n`;
+  }
+  const resto=(offset+total)%7;
+  if(resto) for(let i=0;i<7-resto;i++) diasHTML+='<div class="day empty"></div>\n';
+
+  const base={SO:'Servidor Oficial',ST:'Servidor Temporada',GB:'Gincana do Blava',EE:'Evento Exclusivo',FIN:'Finalização'};
+  const merged={...base,..._leg};
+  let legHTML='';
+  Object.entries(merged).forEach(([c,n])=>{ legHTML+=`<div class="legend-item"><span class="lc lc-${c}">${c}</span> ${n}</div>\n`; });
+
+  const mesNome = MESES[_mes];
+
+  const html=`<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Calendário ${mesNome} ${_ano} — ModuKOT</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700;900&family=Crimson+Text:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--gold:#d4a940;--gold-l:#f0c865;--gold-d:#8a6520;--bg:#070c18;--card:rgba(6,14,30,.88);--card2:rgba(8,18,38,.92);--brd:rgba(50,80,140,.45);--brd-g:rgba(212,169,64,.5);--txt:#d8e8f8;--dim:#6a8aaa;--moon:#7fb0e0;--so-bg:rgba(20,60,120,.55);--so-c:#5090d8;--st-bg:rgba(20,80,50,.55);--st-c:#40a870;--fin-bg:rgba(120,40,20,.45);--fin-c:#c96040;--ee-bg:rgba(60,20,60,.55);--ee-c:#d48ae8;--gb-bg:rgba(80,50,10,.55);--gb-c:#d4a940;}
+body{background:var(--bg);background-image:url("https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=1400&auto=format&fit=crop&q=60");background-size:cover;background-position:center top;background-attachment:fixed;color:var(--txt);font-family:'Crimson Text',Georgia,serif;min-height:100vh;padding:2rem 1rem 4rem;}
+body::before{content:'';position:fixed;inset:0;background:linear-gradient(180deg,rgba(4,8,20,.72) 0%,rgba(4,8,20,.82) 100%);pointer-events:none;z-index:0;}
+header,div,p,span{position:relative;z-index:1;}
+header{text-align:center;margin-bottom:2.5rem;}
+header::before,header::after{content:'';display:block;height:1px;background:linear-gradient(90deg,transparent,var(--gold),transparent);margin:.5rem auto;width:60%;}
+.h-sub{font-style:italic;color:var(--moon);font-size:1rem;letter-spacing:.25em;text-transform:uppercase;margin-bottom:.4rem;opacity:.85;}
+.h-title{font-family:'Cinzel',serif;font-weight:900;font-size:clamp(2rem,6vw,3.5rem);color:var(--gold-l);text-shadow:0 0 40px rgba(212,169,64,.6),0 2px 0 #000;letter-spacing:.12em;}
+.h-guild{font-family:'Cinzel',serif;font-size:clamp(.85rem,2vw,1.1rem);color:var(--gold-d);letter-spacing:.3em;text-transform:uppercase;margin-top:.3rem;}
+.h-month{font-family:'Cinzel',serif;font-size:clamp(.9rem,2vw,1.2rem);color:var(--moon);letter-spacing:.2em;margin-top:.6rem;opacity:.8;}
+.crown{font-size:2rem;display:block;margin-bottom:.2rem;filter:drop-shadow(0 0 8px rgba(212,169,64,.8));}
+.wk-header{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;max-width:980px;margin:0 auto 4px;text-align:center;}
+.wk-header span{font-family:'Cinzel',serif;font-size:.7rem;color:var(--gold-d);letter-spacing:.15em;padding:6px 0;border-bottom:1px solid var(--brd);text-transform:uppercase;}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;max-width:980px;margin:0 auto;}
+.day{background:var(--card);border:1px solid var(--brd);border-radius:4px;min-height:90px;padding:6px 7px 7px;backdrop-filter:blur(6px);transition:border-color .2s;}
+.day:hover{border-color:var(--gold-d);}
+.day.empty{background:transparent;border-color:transparent;backdrop-filter:none;}
+.day-num{font-family:'Cinzel',serif;font-size:.75rem;color:var(--dim);margin-bottom:5px;display:inline-block;width:22px;height:22px;line-height:22px;text-align:center;border-radius:50%;}
+.day.has-ev .day-num{background:var(--gold-d);color:#fff;font-weight:700;}
+.day.wk .day-num{color:var(--moon);}
+.event{display:block;font-size:.7rem;line-height:1.25;border-radius:3px;padding:3px 5px;margin-bottom:3px;border-left:2px solid transparent;position:relative;cursor:default;}
+.event:hover{filter:brightness(1.12);}
+.ev-name{font-weight:600;display:block;color:var(--txt);}
+.ev-reward{font-size:.63rem;color:var(--gold-d);display:block;margin-top:1px;}
+.ev-SO{border-left-color:var(--so-c);background:var(--so-bg);}
+.ev-ST{border-left-color:var(--st-c);background:var(--st-bg);}
+.ev-GB{border-left-color:var(--gb-c);background:var(--gb-bg);}
+.ev-EE{border-left-color:var(--ee-c);background:var(--ee-bg);}
+.ev-FIN{border-left-color:var(--fin-c);background:var(--fin-bg);}
+.ev-tooltip{display:none;position:absolute;left:0;top:100%;z-index:50;background:rgba(4,10,28,.97);border:1px solid var(--brd-g);border-radius:5px;padding:.6rem .8rem;min-width:200px;max-width:280px;font-size:.78rem;line-height:1.5;color:var(--txt);box-shadow:0 4px 20px rgba(0,0,0,.6);pointer-events:none;white-space:normal;}
+.ev-tooltip strong{color:var(--gold-l);}
+.event:hover .ev-tooltip{display:block;}
+.legend-wrap{max-width:980px;margin:1.2rem auto 0;border:1px solid var(--brd);background:var(--card2);border-radius:6px;padding:1.4rem 1.8rem;backdrop-filter:blur(8px);}
+.legend-title{font-family:'Cinzel',serif;font-size:.85rem;color:var(--gold);letter-spacing:.25em;text-transform:uppercase;margin-bottom:1rem;padding-bottom:.5rem;border-bottom:1px solid var(--brd);}
+.legend-grid{display:flex;flex-wrap:wrap;gap:.55rem 2rem;}
+.legend-item{display:flex;align-items:center;gap:.45rem;font-size:.9rem;color:var(--txt);}
+.lc{font-family:'Cinzel',serif;font-size:.75rem;font-weight:700;padding:2px 7px;border-radius:3px;white-space:nowrap;}
+.lc-SO{background:var(--so-bg);color:var(--moon);border:1px solid #3a72a8;}
+.lc-ST{background:var(--st-bg);color:#7ae8a8;border:1px solid #3a8a5a;}
+.lc-GB{background:var(--gb-bg);color:var(--gold-l);border:1px solid var(--gold-d);}
+.lc-EE{background:var(--ee-bg);color:#d48ae8;border:1px solid #8a3aa8;}
+.lc-FIN{background:var(--fin-bg);color:#e87a7a;border:1px solid #a83a3a;}
+.footer-note{text-align:center;margin-top:1.2rem;font-style:italic;font-size:.8rem;color:var(--dim);}
+@media(max-width:640px){.day{min-height:70px;padding:4px;}.event{font-size:.6rem;}.day-num{font-size:.65rem;width:18px;height:18px;line-height:18px;}}
+</style>
+</head>
+<body>
+<header>
+  <span class="crown">⚔️</span>
+  <p class="h-sub">Calendário de Eventos</p>
+  <h1 class="h-title">ModuKOT</h1>
+  <p class="h-guild">Comunidade Maximum</p>
+  <p class="h-month">${mesNome} · ${_ano}</p>
+</header>
+<div class="wk-header"><span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span><span>Sáb</span><span>Dom</span></div>
+<div class="cal-grid">
+${diasHTML}
+</div>
+<div class="legend-wrap">
+  <p class="legend-title">⚜ Legenda</p>
+  <div class="legend-grid">${legHTML}</div>
+  <p class="footer-note">Calendário de uso exclusivo da comunidade Maximum · Servidor ModuKOT</p>
+</div>
+</body>
+</html>`;
+
+  const blob=new Blob([html],{type:'text/html;charset=utf-8'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=`calendario_${mesNome.toLowerCase()}_${_ano}.html`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+</script>
+</body>
+</html>
